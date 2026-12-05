@@ -103,14 +103,39 @@ def _is_real_reply(sender: str, subject: str, is_known_lead: bool = False) -> bo
 
 
 def _strip_quoted(body: str) -> str:
-    """Keep only the new message — strip Gmail quoted text."""
-    lines = body.split('\n')
+    """Keep only the new message — strip Gmail quoted text.
+
+    Breaks at the first quoted ('>') line or at the Gmail attribution header
+    ('On <date> ... wrote:'). The header can wrap across a couple of lines, so a
+    wrapped header is also matched — but only when it finishes in 'wrote:' AND is
+    immediately followed by a quoted line (or the end of the body). That trailing
+    check keeps a genuine '... wrote:' sentence from being mistaken for a header.
+    """
+    lines = [ln.replace('\r', '') for ln in body.split('\n')]
     clean = []
-    for line in lines:
-        s = line.strip()
-        if s.startswith('>') or re.match(r'^On .+wrote:$', s.replace('\r', '')):
+    i, n = 0, len(lines)
+    while i < n:
+        s = lines[i].strip()
+        if s.startswith('>'):
             break
-        clean.append(line)
+        if re.match(r'^On .+wrote:$', s):
+            break
+        if s.startswith('On '):
+            joined, end = s, i
+            for j in range(1, 3):
+                if i + j >= n:
+                    break
+                joined += ' ' + lines[i + j].strip()
+                end = i + j
+                if joined.endswith('wrote:'):
+                    nxt = lines[end + 1].strip() if end + 1 < n else ''
+                    if nxt.startswith('>') or end + 1 >= n:
+                        i = n  # confident wrapped header — drop it and the quote
+                    break
+            if i == n:
+                break
+        clean.append(lines[i])
+        i += 1
     return '\n'.join(clean).strip()
 
 
