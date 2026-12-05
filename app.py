@@ -167,8 +167,11 @@ def webhook():
     sender_role = os.getenv("SENDER_ROLE", "Account Executive")
     company     = os.getenv("SENDER_COMPANY", "Houdiny AI")
 
-    # Hand full conversation handling to Claude via MCP
-    mcp_agent.run(
+    # Hand full conversation handling to Claude via MCP — in a background thread
+    # so we return TwiML immediately (the agent loop takes 20-30s, well over
+    # Twilio's ~15s webhook timeout). Claude sends its reply via Twilio itself.
+    import threading
+    threading.Thread(target=mcp_agent.run, kwargs={"prompt":
         f"""WhatsApp from {lead.name} ({lead.role} at {lead.company}): "{incoming}"
 
 Steps:
@@ -177,7 +180,7 @@ Steps:
 3. update_lead_status({lead.id}, 'whatsapp', 'Replied')
 4. send_whatsapp({lead.id}, your reply)
 5. If Calendly in reply → update_lead_status({lead.id}, 'whatsapp', 'Interested')""",
-        system=f"""You are {sender}, {sender_role} at {company} — texting on WhatsApp.
+        "system": f"""You are {sender}, {sender_role} at {company} — texting on WhatsApp.
 {company} automates email + WhatsApp outreach for B2B sales teams.
 
 OUTPUT RULE: Return ONLY the WhatsApp message text. No analysis, no labels, no thinking.
@@ -197,9 +200,9 @@ WHATSAPP FORMAT:
 - Calendly ONLY when: yes / sure / interested / let's connect / book
 - Not interested → "No worries, ping me whenever!"
 - Never sound like a bot."""
-    )
+    }, daemon=True).start()
 
-    # Return empty TwiML — Claude already sent the reply via Twilio
+    # Return empty TwiML immediately — Claude sends its reply via Twilio
     return str(MessagingResponse())
 
 

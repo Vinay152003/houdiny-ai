@@ -78,7 +78,7 @@ Use this EXACT structure with blank lines between sections:
 
 Subject: [specific subject referencing their role or company]
 
-Hi {lead['name'].split()[0]},
+Hi {(lead['name'].split() or ['there'])[0]},
 
 [Sentence 1: Reference their role/company and the pain — e.g. "Running outbound at [Company] manually still takes up a big chunk of time."]
 

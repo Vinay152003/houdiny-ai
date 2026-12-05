@@ -144,7 +144,7 @@ def _handle_email_reply(lead: dict, clean_subj: str, clean_body: str, reply_subj
     sender      = os.getenv("SENDER_NAME", "Jamie")
     sender_role = os.getenv("SENDER_ROLE", "Account Executive")
     company     = os.getenv("SENDER_COMPANY", "Houdiny AI")
-    first_name  = lead["name"].split()[0]
+    first_name  = (lead["name"].split() or ["there"])[0]
 
     calendly_rule = (
         f"Include the Calendly link ({calendly}) ONLY if they explicitly say: "
